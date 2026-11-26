@@ -237,18 +237,17 @@ function shCall(play) {
     else if (c.kind === "rush" && c.run) segs = [`${shName(c.run)}!`, `${shYds(y, "touchdown run")}!`];
     else if (c.kind === "scramble" && c.run) segs = [`${shName(c.run)}!`, `${shYds(y, "touchdown scramble")}!`];
     else if (c.kind === "int" && c.def) {
-      segs = [`${shName(c.def)}!`, `${shYds(y, "pick six")}!`, ...(c.qb ? ["off of!", `${shName(c.qb)}!`] : [])];
-    } else if (c.kind === "fumble" && c.def) segs = [`${shName(c.def)}!`, y > 0 ? `${y} yard fumble return touchdown!` : "scoops it up! touchdown!"];
-    else if ((c.kind === "kr" || c.kind === "pr") && c.def) segs = [`${shName(c.def)}!`, `${shYds(y, c.kind === "kr" ? "kickoff return" : "punt return")} touchdown!`];
+      segs = [`${shName(c.def)}!`, `${shYds(y, "interception return")}!`];
+    } else if (c.kind === "fumble" && c.def) segs = [`${shName(c.def)}!`, `${shYds(y, "fumble return")}!`];
+    else if ((c.kind === "kr" || c.kind === "pr") && c.def) segs = [`${shName(c.def)}!`, `${shYds(y, c.kind === "kr" ? "kickoff return" : "punt return")}!`];
     else segs = [];
   } else if (kind === "to") {
     if (c.kind === "int") {
       before = "int";
-      segs = c.def ? [`${shName(c.def)}!`, ...(c.qb ? ["picks off!", `${shName(c.qb)}!`] : [])] : [];
+      segs = c.def ? [`${shName(c.def)}!`] : [];
     } else {
       before = "fumble";
-      segs = c.def && c.lost ? [`${shName(c.def)}!`, "takes it away from!", `${shName(c.lost)}!`]
-        : c.lost ? [`${shName(c.lost)}!`, "coughs it up!"] : [];
+      segs = c.def ? [`${shName(c.def)}!`] : [];
     }
   } else {
     if (c.kind === "pass" && c.qb && c.to) segs = [`${shName(c.qb)}!`, `${shYds(y, "pass")} to!`, `${shName(c.to)}!`];
@@ -348,7 +347,7 @@ async function shAnnounce(play, stakes = { good: [], bad: [] }) {
   if (opener) { if (opener.buf) await shPlayBuf(opener.buf); else await shSay(opener.line, 0.15); await shWait(70); }
   for (let i = 0; i < call.segs.length; i++) {
     const s = call.segs[i];
-    const isName = !/^(\d+ yard|touchdown|picks off|off of|takes it|coughs|scoops|pick six)/i.test(s);
+    const isName = !/^(\d+ yard|\d+ yards|interception return|fumble return|kickoff return|punt return)/i.test(s);
     await shSay(s, isName ? 0.12 : 0);
     await shWait(70);
   }
