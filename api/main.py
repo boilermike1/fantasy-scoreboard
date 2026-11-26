@@ -1,4 +1,5 @@
 """FastAPI server for the public fantasy scoreboard: Live, Scoreboard and Settings."""
+import json
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -6,7 +7,8 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from core.live import (leaderboard as live_leaderboard, get_state as live_state,
-                       BASE_KEYS as live_base_keys, RANGE_MODES)
+                       BASE_KEYS as live_base_keys, RANGE_MODES,
+                       get_players as live_players)
 from core.scoreboard import get_scoreboard, game_detail
 from core import sleeper as sleeper_league
 from core import salaries as dk_salaries
@@ -38,7 +40,7 @@ class NoCacheStatic(StaticFiles):
 
 def _asset_version():
     try:
-        return str(int(max((WEB / f).stat().st_mtime for f in ("app.js", "style.css", "espn.js"))))
+        return str(int(max((WEB / f).stat().st_mtime for f in ("app.js", "style.css", "espn.js", "shouty.js"))))
     except OSError:
         return "0"
 
@@ -57,6 +59,7 @@ def index():
     html = (html.replace("/static/style.css", f"/static/style.css?v={v}")
                 .replace("/static/app.js", f"/static/app.js?v={v}")
                 .replace("/static/espn.js", f"/static/espn.js?v={v}")
+                .replace("/static/shouty.js", f"/static/shouty.js?v={v}")
                 .replace("</body>", CF_ANALYTICS + "\n</body>"))
     return HTMLResponse(html, headers=NO_CACHE)
 
@@ -237,6 +240,39 @@ def sleeper_teams(league_id: str = None):
     if not lid:
         return {"teams": [], "default": ""}
     return {"teams": sleeper_league.teams(lid), "default": sleeper_league.default_ids()[1]}
+
+
+@app.get("/api/sleeper/rostered")
+def sleeper_rostered(league_id: str, my_team: str = None):
+    """Every rostered player in one league, by name and NFL team, for Shouty's "whose plays" filter."""
+    owners = sleeper_league.ownership(league_id, my_team)
+    players = live_players()
+    out = []
+    for pid, own in owners.items():
+        meta = players.get(pid)
+        if not meta:
+            continue
+        team = (meta["team"] or (pid if meta["pos"] == "DST" else "")).upper()
+        out.append({"name": meta["name"], "team": team, "pos": meta["pos"],
+                    "owner": own["team"], "mine": own["mine"]})
+    return {"players": out}
+
+
+SHOUTY = WEB / "shouty"
+
+
+@app.get("/api/shouty/clips")
+def shouty_clips():
+    """Shouty's stinger lines (web/shouty/clips.json), with `file` kept only where the recording exists."""
+    try:
+        lines = json.loads((SHOUTY / "clips.json").read_text()).get("clips", {})
+    except (OSError, ValueError):
+        return {"clips": {}}
+    for cat in lines.values():
+        for x in cat:
+            if not (x.get("file") and (SHOUTY / x["file"]).is_file()):
+                x["file"] = None
+    return {"clips": lines}
 
 
 @app.get("/api/settings")

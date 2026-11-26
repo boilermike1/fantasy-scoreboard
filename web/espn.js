@@ -184,11 +184,14 @@ function isTurnover(p) {
 
 // Who made a TD / takeaway play, from ESPN's play text ("J.Allen pass ... to S.Diggs ... TOUCHDOWN",
 // "INTERCEPTED by B.Washington", "RECOVERED by BUF-K.Elarms-Orr"): the first or second "I.Last" token by play kind
-const NAME_TOK = "([A-Z][a-z]{0,3}\\.[A-Za-z'’\\-]+)";
+// "St." is part of a last name ("A.St. Brown"), not the end of a sentence
+const NAME_TOK = "([A-Z][a-z]{0,3}\\.(?:St\\. )?[A-Za-z'’\\-]+)";
+// "X reported in as eligible." / "X and Y reported in as eligible." name players who aren't in the play,
+// and text before a replay reversal describes the overturned call
+const ELIGIBLE = new RegExp(`(?:${NAME_TOK}(?:,\\s*|\\s+and\\s+)?)+\\s*reported in as eligible\\.`, "g");
+const playText = (p) => String(p.text || "").split("REVERSED.").pop().replace(ELIGIBLE, "").trim();
 function actorToken(p, turnover) {
-  // "X reported in as eligible." names a player who isn't the one who scored
-  const text = String(p.text || "").split("REVERSED.").pop()
-    .replace(new RegExp(NAME_TOK + " reported in as eligible\\.", "g"), "");
+  const text = playText(p);
   let m;
   if (turnover) {
     m = text.match(new RegExp("INTERCEPTED by " + NAME_TOK)) || text.match(new RegExp("RECOVERED by [A-Z]{2,3}-" + NAME_TOK));
@@ -199,6 +202,53 @@ function actorToken(p, turnover) {
   return m ? m[1] : "";
 }
 const rosterKey = (first, last) => normName(`${String(first || "")[0] || ""}.${last || ""}`).replace(/\./g, "") ;
+
+// Who did what on a play, for the Shouty announcer: passer and target, runner, the defender who took it
+// away (or the returner), the player who lost a fumble, and the yards that matter (a TD's own distance,
+// a pick-six's return). Names are tokens here; espnGameDetail turns them into full names.
+const TOK = new RegExp(NAME_TOK);
+const firstTok = (t) => (t.match(new RegExp("^\\s*(?:\\([^)]*\\)\\s*)*" + NAME_TOK)) || [])[1] || "";
+function describePlay(p) {
+  const text = playText(p);
+  const type = p.type?.text || "";
+  const yardsBefore = (s) => { const m = s.match(/for (-?\d+) yards?[^.]*$/); return m ? Number(m[1]) : null; };
+  const tdAt = text.search(/TOUCHDOWN/);
+  const tdYds = tdAt > 0 ? yardsBefore(text.slice(0, tdAt)) : null;
+  const out = { kind: "other", qb: "", to: "", run: "", def: "", lost: "", yds: Number(p.statYardage) || 0 };
+  // ESPN's scoring-summary wording turns up now and then: "Jaden Dugger 35 Yd Interception Return (Kick)"
+  const sum = text.match(/^([A-Z][\w'’.\- ]+?) (\d+) Yd (Pass From|Run|Interception Return|Fumble Return|Kickoff Return|Punt Return)(?: ([A-Z][\w'’.\- ]+?))?(?: \(|$)/i);
+  if (sum) {
+    const how = sum[3].toLowerCase();
+    out.yds = Number(sum[2]); out.full = true;
+    if (how === "pass from") Object.assign(out, { kind: "pass", to: sum[1], qb: sum[4] || "" });
+    else if (how === "run") Object.assign(out, { kind: "rush", run: sum[1] });
+    else Object.assign(out, { kind: { "interception return": "int", "fumble return": "fumble", "kickoff return": "kr", "punt return": "pr" }[how], def: sum[1] });
+    return out;
+  }
+  const intc = text.match(new RegExp("INTERCEPTED by " + NAME_TOK));
+  const rec = text.match(new RegExp("RECOVERED by [A-Z]{2,3}-" + NAME_TOK));
+  const toM = text.match(new RegExp("\\bpass\\b[^.]*? (?:to|intended for) " + NAME_TOK));
+  if (intc) {
+    Object.assign(out, { kind: "int", qb: firstTok(text), def: intc[1] });
+  } else if (rec && /FUMBLES/.test(text)) {
+    const before = text.slice(0, text.search(/FUMBLES/));
+    const named = before.match(new RegExp(NAME_TOK + "\\s+$"));         // "J.Taylor FUMBLES (Aborted)"
+    // on a kick the returner loses it, not the kicker the text starts with
+    const back = /\bkicks\b|\bpunts\b/.test(before) && before.match(new RegExp("\\.\\s+" + NAME_TOK + " (?:for|to|pushed|ran|MUFFS)"));
+    const lost = named ? named[1] : back ? back[1] : (toM && toM.index < before.length ? toM[1] : firstTok(text));
+    Object.assign(out, { kind: "fumble", lost, def: rec[1], qb: /\bsacked\b|\bpass\b/.test(before) ? firstTok(text) : "" });
+  } else if (/\bkicks\b|\bpunts\b/.test(text)) {
+    const back = text.match(new RegExp("\\.\\s+" + NAME_TOK + " (?:for|to|pushed|ran)"));
+    Object.assign(out, { kind: /\bpunts\b/.test(text) ? "pr" : "kr", def: back ? back[1] : "" });
+  } else if (/\bpass\b/.test(text) && toM) {
+    Object.assign(out, { kind: "pass", qb: firstTok(text), to: toM[1] });
+  } else if (!NOT_FROM_SCRIMMAGE.test(type) && firstTok(text) && !/\bsacked\b|\bkneels\b|\bspiked\b|pass incomplete/.test(text)) {
+    Object.assign(out, { kind: /\bscrambles\b/.test(text) ? "scramble" : "rush", run: firstTok(text) });
+  }
+  if (tdYds !== null) out.yds = tdYds;
+  else if (out.kind === "int" && /TOUCHDOWN/.test(text)) out.yds = Number(p.statYardage) || 0;
+  return out;
+}
 
 async function espnGameDetail(gameId, startIso) {
   const data = await espnJson(`${ESPN_SUM}?event=${gameId}`);
@@ -230,17 +280,38 @@ async function espnGameDetail(gameId, startIso) {
     if (seen.has(id)) return;
     seen.add(id); plays.push(p);
   }));
+  const teamIds = ((data.header?.competitions || [{}])[0].competitors || []).map((c) => String(c.team?.id || ""));
+  const lookup = (tok, team) => tok ? roster[`${team}|${rosterKey(tok[0], tok.slice(tok.indexOf(".") + 1))}`] : null;
   const log = plays.map((p) => {
     const offense = String(p.start?.team?.id || "");
     const turnover = isTurnover(p);
     const big = !turnover && Number(p.statYardage) >= BIG_PLAY_YDS && !NOT_FROM_SCRIMMAGE.test(p.type?.text || "");
+    const desc = describePlay(p);
+    // kick returns belong to the receiving team, like takeaways
+    const ret = desc.kind === "kr" || desc.kind === "pr";
+    const other = teamIds.find((t) => t && t !== offense) || "";
+    const takeId = String(p.end?.team?.id && String(p.end.team.id) !== offense ? p.end.team.id : other);
     // a turnover belongs to the team that took the ball away
-    const colorOf = turnover ? String(p.end?.team?.id || "") : offense;
+    const colorOf = turnover || ret ? takeId : offense;
     const td = !!p.scoringPlay && /touchdown/i.test(String(p.text || "").split("REVERSED.").pop());
-    const actorTeam = turnover ? (byId[String(p.end?.team?.id || "")] || byId[offense] || "") : (byId[offense] || "");
-    const tok = (td || turnover) ? actorToken(p, turnover) : "";
-    const who = tok ? roster[`${actorTeam}|${rosterKey(tok[0], tok.slice(tok.indexOf(".") + 1))}`] : null;
+    const actorTeam = turnover || (ret && td) ? (byId[takeId] || byId[offense] || "") : (byId[offense] || "");
+    const tok = (td || turnover) ? (ret ? desc.def : actorToken(p, turnover)) : "";
+    const who = lookup(tok, actorTeam);
+    // the announcer's version, in full names where the box score has them
+    const off = byId[offense] || "", dt = byId[takeId] || "";
+    const person = (tok, team) => {
+      if (!tok) return null;
+      if (desc.full) return { name: tok, team };
+      const hit = lookup(tok, team);
+      return { name: hit ? hit.name : tok.slice(tok.indexOf(".") + 1), team };
+    };
+    const call = {
+      kind: desc.kind, yds: desc.yds, off, dt: ret ? dt : (turnover ? dt : (byId[other] || "")),
+      qb: person(desc.qb, off), to: person(desc.to, off), run: person(desc.run, off),
+      lost: person(desc.lost, off), def: person(desc.def, dt),
+    };
     return {
+      id: String(p.id || ""), call,
       actor: who || null, atm: actorTeam,
       clock: p.clock?.displayValue || "", period: p.period?.number,
       text: p.text || "", team: byId[offense] || "",

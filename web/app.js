@@ -256,7 +256,11 @@ function renderPosBar(all, showOptimal, showBig) {
     <label class="opt ${wantBig ? "" : "off"}" title="Touchdowns, 20+ yard plays and turnovers from around the league">
       <input type="checkbox" id="bigToggle" ${wantBig ? "checked" : ""}> Big plays
     </label>` : "";
-  $("posBar").innerHTML = pills + optPill + bigPill;
+  const shPill = showBig ? `
+    <label class="opt ${shoutyOn() ? "" : "off"}" title="Shouty: yells touchdowns, turnovers and big plays as they happen (choose which in Settings)">
+      <input type="checkbox" id="shoutyToggle" ${shoutyOn() ? "checked" : ""}> 📣 Shouty
+    </label>` : "";
+  $("posBar").innerHTML = pills + optPill + bigPill + shPill;
 
   $("posBar").querySelectorAll("input[data-pos]").forEach((cb) => cb.addEventListener("change", () => {
     const hidden = [...$("posBar").querySelectorAll("input[data-pos]")].filter((x) => !x.checked).map((x) => x.value);
@@ -274,7 +278,22 @@ function renderPosBar(all, showOptimal, showBig) {
   });
   const opt = $("optToggle");
   if (opt) opt.addEventListener("change", () => { prefSet("live.optimal", opt.checked); loadLive(); });
+  const sh = $("shoutyToggle");
+  if (sh) sh.addEventListener("change", () => shoutySet(sh.checked));
 }
+
+// Shouty turned on or off (Live pill or Settings): redraw the pill and the card's replay buttons,
+// and fetch the plays if the Big plays card was the only reason they were being fetched
+async function onShoutyChange() {
+  if (!liveData) return;
+  if ($("posBar").dataset.sig) renderPosBar(liveData.positions, !!liveData.salaries, !liveData.season_mode && !!liveEspn);
+  if (playsOn() && !bigPlays) await loadBigPlays();
+  renderBoard();
+}
+$("liveBoard").addEventListener("click", (e) => {
+  const b = e.target.closest(".bpsay");
+  if (b && bigPlays) shoutyReplay(bigPlays.plays[Number(b.dataset.bp)]);
+});
 
 // the Optimal lineup needs DK salaries, so it only exists under DraftKings scoring;
 // the preference is kept and the card returns when DraftKings is picked again
@@ -309,6 +328,8 @@ function optimalCard() {
 // (or the chosen slate's), newest first. Final games' logs are cached in finalPlays.
 let bigPlays = null, bigTicket = 0;
 const bigOn = () => !!liveData && !liveData.season_mode && !!liveEspn && prefGet("live.bigplays", true);
+// the plays are also fetched while Shouty (web/shouty.js) is on, card or no card
+const playsOn = () => !!liveData && !liveData.season_mode && !!liveEspn && (prefGet("live.bigplays", true) || shoutyOn());
 
 async function loadBigPlays() {
   const ticket = ++bigTicket;
@@ -321,22 +342,25 @@ async function loadBigPlays() {
       const d = finalPlays[g.id] || await espnGameDetail(g.id, g.start);
       if (g.state === "post") finalPlays[g.id] = d;
       d.plays.forEach((p) => {
-        if (p.td || p.turnover || p.big) out.push({ ...p, game: `${g.away} @ ${g.home}`, kind: p.td ? "TD" : p.turnover ? "TO" : "20+" });
+        if (p.td || p.turnover || p.big) out.push({ ...p, gid: g.id, game: `${g.away} @ ${g.home}`, kind: p.td ? "TD" : p.turnover ? "TO" : "20+" });
       });
     } catch { /* one game failing shouldn't blank the section */ }
   }));
   if (ticket !== bigTicket) return;
   out.sort((a, b) => String(b.wall).localeCompare(String(a.wall)));
   bigPlays = { plays: out, games: games.length };
+  shoutyHear(out);
 }
 
 function bigPlaysCard() {
   if (!bigOn() || !bigPlays) return "";
-  const rows = bigPlays.plays.map((p) => `<div class="play tc hl"${p.color ? ` style="--tc:${esc(p.color)}"` : ""}>
+  const say = shoutyOn();
+  const rows = bigPlays.plays.map((p, i) => `<div class="play tc hl"${p.color ? ` style="--tc:${esc(p.color)}"` : ""}>
       <span class="pclock">${p.period ? `${p.period > 4 ? "OT" : `Q${p.period}`} ` : ""}${esc(p.clock || "")}</span>
       <span class="bpwho">${p.atm ? `<img class="bplogo" src="${esc(LOGO(p.atm))}" alt="${esc(p.atm)}" title="${esc(p.atm)}">` : ""}${
         p.actor && p.actor.img ? `<img class="bpface" src="${esc(p.actor.img)}" alt="" title="${esc(p.actor.name)}" onerror="this.style.visibility='hidden'">` : `<span class="bpface"></span>`}</span>
-      <span><span class="bpkind ${p.kind === "TD" ? "td" : p.kind === "TO" ? "to" : ""}">${p.kind}</span> <span class="muted">${esc(p.game)}</span> ${esc(p.text || "")}</span>
+      <span><span class="bpkind ${p.kind === "TD" ? "td" : p.kind === "TO" ? "to" : ""}">${p.kind}</span> <span class="muted">${esc(p.game)}</span> ${esc(p.text || "")}${
+        say ? ` <button class="bpsay" data-bp="${i}" title="Shout it">📣</button>` : ""}</span>
     </div>`).join("");
   return `<div class="card plays bigplays">
     <div class="head"><span class="title">Big plays</span>
@@ -471,7 +495,7 @@ async function loadLive() {
       $("posBar").dataset.sig = posSig;
       renderPosBar(r.positions, !!r.salaries, showBig);
     }
-    if (bigOn()) await loadBigPlays(); else bigPlays = null;
+    if (playsOn()) await loadBigPlays(); else bigPlays = null;
 
     const slateOpts = r.slates || [];
     $("liveSlateWrap").classList.toggle("hidden", !slateOpts.length || r.scoring !== "dk");
@@ -1046,6 +1070,7 @@ async function renderLeagues() {
         .filter(Boolean);
       prefSet("settings.leagues", picked);
       renderLeagues();
+      renderShoutySettings();
       liveData = null; sbData = null;
       if ($("live").classList.contains("active")) loadLive();
     });
@@ -1089,6 +1114,7 @@ function renderScoringSettings() {
 
 async function loadSettings() {
   renderScoringSettings();
+  renderShoutySettings();
   if (!allScoringOpts.length) loadLive().then(renderScoringSettings);
   const saved = prefGet("settings.sleeper_user", null);
   if (saved) {

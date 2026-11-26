@@ -1,0 +1,30 @@
+{
+  "note": "Shouty's openers and closers. Each line is shouted by the browser's voice until its file is in this folder (docs/shouty-voice-script.md). Several takes of one line are fine: Shouty never plays the same take twice running.",
+  "clips": {
+    "td": [
+      {"file": "td-1.mp3", "line": "Touchdown!"},
+      {"file": "td-2.mp3", "line": "Touchdown!"},
+      {"file": "td-3.mp3", "line": "Touchdown!"}
+    ],
+    "int": [
+      {"file": "int-1.mp3", "line": "Interception!"},
+      {"file": "int-2.mp3", "line": "Interception!"}
+    ],
+    "fumble": [
+      {"file": "fumble-1.mp3", "line": "Fumble!"},
+      {"file": "fumble-2.mp3", "line": "Loose ball!"}
+    ],
+    "big": [
+      {"file": "big-1.mp3", "line": "Big play!"},
+      {"file": "big-2.mp3", "line": "Big play!"}
+    ],
+    "yours": [
+      {"file": "yours-1.mp3", "line": "That's your guy!"},
+      {"file": "yours-2.mp3", "line": "Cha-ching!"}
+    ],
+    "ouch": [
+      {"file": "ouch-1.mp3", "line": "Ohhh, that's gonna cost you!"},
+      {"file": "ouch-2.mp3", "line": "Bench him!"}
+    ]
+  }
+}

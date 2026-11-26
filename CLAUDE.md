@@ -28,7 +28,7 @@ core/      pure logic, no web framework
   optimizer.py, showdown.py   classic and captain-mode solvers, used only by optimal.py
   loader.py      name normalization (`_norm`) and matching
 api/main.py      FastAPI: routing
-web/             index.html, app.js, espn.js, style.css
+web/             index.html, app.js, espn.js, shouty.js (announcer), style.css; shouty/ clips
 ```
 
 ## Decisions that are load-bearing
@@ -78,6 +78,21 @@ cost defenses their +10. `normalize_dst()` handles it; don't "simplify" it away.
 `start` (`kickoffTime` in espn.js), since 2026-10-20. Server-side timestamps ("updated …") stay US Central
 regardless of server locale. Slate windows (early/late/island) are classified in Eastern, as the NFL
 defines them. ESPN reports Eastern.
+
+**Shouty** (2026-11-26; `web/shouty.js`, Settings → Shouty, a 📣 Shouty pill on the Live tab). A yelling
+announcer for Big plays, in the spirit of MyFantasyLeague's old desktop announcer but with an original voice: MFL's
+recordings are theirs and this repo is public, so never add them. A call is sound effects made with Web Audio (air
+horn, crowd, sad trombone), an opener from `web/shouty/clips.json` ("TOUCHDOWN!", "INTERCEPTION!", "BIG PLAY!"),
+then the browser's speech for the team it's good news for and the names and yards, in short bursts ("TOUCHDOWN! /
+CINCINNATI BENGALS! / JOE BURROW! / 41 YARD TOUCHDOWN PASS TO! / JA'MARR CHASE!", built by `shCall` from the `call`
+that `describePlay` in espn.js adds to each play; full team names in `SH_TEAMS`). The clips play as recordings once
+the mp3s are in `web/shouty/` (`/api/shouty/clips` reports which exist; `docs/shouty-voice-script.md` lists them)
+and are spoken until then. Fantasy team names are never shouted (decided 2026-11-26); "your guy" / "bench him"
+closers play only for the user's own Sleeper team.
+New plays are announced on each Live refresh, only while the Live tab is open; a game seen for the first time only
+announces its last 3 minutes, and nothing older than 20 minutes is called. Whose plays (every game, a league's
+rostered players, my team) and the closers come from `/api/sleeper/rostered`, matched to
+ESPN's names by normalized name + team (DSTs by team). Browsers block sound until a click on the page.
 
 ## Deployment
 
