@@ -60,12 +60,6 @@ function renderGuillotine() {
   $("guMeta").innerHTML = `<span class="live-dot ${d.live_games ? "" : "stale"}"></span>` +
     `${esc(d.league)} · ${esc(d.season)} Week ${d.week}${games} · updated ${esc(d.updated_at)}`;
 
-  const notes = [`Final four, weeks 15–17. Highest total points wins.`];
-  if (!d.teams.length) notes.push(`The four teams are set after week ${d.field_week}.`);
-  else if (!d.field_final) notes.push(`Week ${d.field_week} isn't over, so the four teams could still change.`);
-  if (d.teams.length && !d.started) notes.push(`Week ${d.week} hasn't kicked off; lineups can still change.`);
-  $("guNote").textContent = notes.join(" ");
-
   const lead = d.teams.length ? d.teams[0].total : 0;
   const mine = myTeamFor(d.league_id);
   $("guBoard").innerHTML = d.teams.map((t) => {
@@ -85,7 +79,7 @@ function renderGuillotine() {
       </div>
       ${t.players.map(guPlayer).join("") || `<div class="empty" style="padding:18px">No lineup set</div>`}
     </div>`;
-  }).join("");
+  }).join("") || `<div class="empty">The four teams are set after week ${d.field_week}.</div>`;
 }
 
 $("guWeek").addEventListener("change", () => {
