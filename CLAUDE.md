@@ -6,7 +6,7 @@ already bit us. Usage instructions live in README.md.
 ## What this is
 
 The public NFL fantasy scoreboard: Live (leaderboard by position), Scoreboard (every game
-with fantasy box scores) and Settings (per-visitor Sleeper leagues, shared DK salary
+with fantasy box scores), Guillotine (the league's final four) and Settings (per-visitor Sleeper leagues, shared DK salary
 upload). No password; all data is public (Sleeper, ESPN, DraftKings' own salary export).
 
 Until 2026-10-09 this shared a codebase with Mike's private DFS optimizer; that now lives
@@ -24,11 +24,12 @@ core/      pure logic, no web framework
   props.py       DraftKings player prop lines from ESPN's core API, weekly archive, player history
   salaries.py    picks a salary table for a slate (DK upload only here)
   dksalaries.py  parses DraftKings' own salary export
+  guillotine.py  the Guillotine tab: final four lineups and totals
   optimal.py     hindsight-best lineup from points already scored
   optimizer.py, showdown.py   classic and captain-mode solvers, used only by optimal.py
   loader.py      name normalization (`_norm`) and matching
 api/main.py      FastAPI: routing
-web/             index.html, app.js, espn.js, shouty.js (announcer), style.css; shouty/ clips
+web/             index.html, app.js, espn.js, shouty.js (announcer), guillotine.js, style.css; shouty/ clips
 ```
 
 ## Decisions that are load-bearing
@@ -66,6 +67,12 @@ set of games, so a re-export of the same slate replaces it and a different slate
 sits beside it. `dk_for_week` picks per request: classic first, the file covering the most of the
 requested teams, or an exact showdown file for a single-game view. The old single
 `data/uploads/dk_salaries.csv` is migrated in automatically on first read.
+
+**Guillotine tab** (2026-12-14). Shown to every visitor, always the default league (`SLEEPER_LEAGUE_ID`).
+The league's playoff is not a chop: the four highest week 14 scorers play weeks 15–17 and the most total
+points wins. The field comes from week 14 matchups, not rosters, so a roster emptied later doesn't change
+it. Lineups and points are read from Sleeper's matchups (20 s cache) and are Sleeper's official numbers,
+not `dk_points`. Weeks are constants in `core/guillotine.py`; check them and the league id next season.
 
 **Scoring is rule tables, not hardcoded math** (`live.OFFENSE/DST/KICKER`). That's what
 lets a Sleeper league's own settings become a scoring system. Changing these changes

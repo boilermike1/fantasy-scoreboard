@@ -88,13 +88,20 @@ def _rosters(league_id):
         rosters = _get(f"{BASE}/league/{league_id}/rosters", timeout=25)
         label = {u["user_id"]: ((u.get("metadata") or {}).get("team_name")
                                 or u.get("display_name") or "?") for u in users}
-        data = {"names": {}, "players": {}}
+        data = {"names": {}, "players": {}, "roster_ids": {}}
         for r in rosters:
             owner = str(r.get("owner_id") or f"roster{r.get('roster_id')}")
+            data["roster_ids"][r.get("roster_id")] = owner
             data["names"][owner] = label.get(r.get("owner_id"), "?")
             data["players"][owner] = [str(x) for x in (r.get("players") or [])]
         return data
-    return _cached(_roster_cache, str(league_id), ROSTER_TTL, build) or {"names": {}, "players": {}}
+    return _cached(_roster_cache, str(league_id), ROSTER_TTL, build) or {"names": {}, "players": {}, "roster_ids": {}}
+
+
+def roster_owners(league_id):
+    """roster_id -> (owner_id, team name), which is how matchups refer to teams."""
+    d = _rosters(league_id)
+    return {rid: (oid, d["names"].get(oid, "?")) for rid, oid in d["roster_ids"].items()}
 
 
 # ------------------------------------------------------------------ scoring ----

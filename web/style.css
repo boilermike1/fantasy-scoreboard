@@ -305,3 +305,47 @@ font-size:11px;color:var(--muted)}
 #shoutyToast.show{opacity:1;transform:translate(-50%,0)}
 #shoutyToast.to{border-color:var(--red)}
 #shoutyToast.big{border-color:var(--amber)}
+
+/* Guillotine tab (web/guillotine.js) */
+#guillotine.panel{padding:12px 16px}
+.gunote{font-size:12px;margin-bottom:10px}
+.guboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.guboard .card{margin-bottom:0}
+.guteam.mine{border-color:#2f5e34}
+.guhead{padding:10px 12px;background:#111419;border-bottom:1px solid var(--line)}
+.guteam.mine .guhead{background:#141d15}
+.guteamname{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gurank{display:inline-block;min-width:20px;margin-right:6px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);
+  font-size:12px;text-align:center;color:var(--muted)}
+.gutotals{display:flex;justify-content:space-between;gap:8px;margin:6px 0 2px}
+.gutotals div{display:flex;flex-direction:column}
+.gutotals div:last-child{text-align:right}
+.gulabel{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.gunum{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.gusub{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gusub b{color:var(--text);font-weight:600}
+.guplay{display:flex;align-items:center;gap:8px;height:46px;padding:0 10px;border-bottom:1px solid #20252d}
+.guplay:last-child{border-bottom:0}
+.guslot{width:26px;flex:none;font-size:10px;font-weight:700;color:var(--muted)}
+.guface{width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;object-position:top;background:var(--panel2)}
+.guwho{flex:1;min-width:0;display:flex;flex-direction:column}
+.guname,.guwho .line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guname{font-size:13px;font-weight:600}
+.guname .muted{font-size:11px;font-weight:500}
+.gupts{font-variant-numeric:tabular-nums;font-size:14px}
+.guplay.yet .guface{opacity:.55}
+@media (max-width:1100px){.guboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){
+  #guillotine.panel{padding:8px}
+  #guillotine section{padding:8px}
+  .guboard{gap:6px}
+  .guhead{padding:8px}
+  .gunum{font-size:18px}
+  .guslot,.guface,.guname .muted{display:none}
+  .guplay{gap:4px;padding:0 6px;height:42px}
+  .guname{font-size:11px}
+  .guwho .line{font-size:10px}
+  .gupts{font-size:12px}
+}
+/* four tabs have to fit a phone */
+@media (max-width:600px){header{padding:0 8px}.tab{padding:16px 9px}}

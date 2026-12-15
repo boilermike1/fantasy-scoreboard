@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 // ---- where you are ----
 // Kept in the address (#scoreboard?week=7&game=NE@CHI) so a refresh, a bookmark or a shared
 // link lands in the same place. The current week is left out so it rolls over on its own.
-const TABS = ["live", "scoreboard", "settings"];
+const TABS = ["live", "scoreboard", "guillotine", "settings"];
 const restore = (() => {
   const [tab, query] = location.hash.slice(1).split("?");
   const q = new URLSearchParams(query || "");
@@ -21,6 +21,9 @@ function saveView() {
     const wk = $("sbWeek").value;
     if (wk && sbData && wk !== String(sbData.current_week)) q.set("week", wk);
     if (sbOpen) q.set("game", `${sbOpen.away}@${sbOpen.home}`);
+  } else if (tab === "guillotine") {
+    const sel = $("guWeek");                      // the latest week is left out, so it rolls over
+    if (sel.value && sel.selectedIndex < sel.options.length - 1) q.set("week", sel.value);
   }
   const query = q.toString().replace(/%40/g, "@");      // keep "NE@CHI" readable
   const hash = `#${tab}${query ? `?${query}` : ""}`;

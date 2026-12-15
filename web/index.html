@@ -13,6 +13,7 @@
   <nav>
     <button class="tab active" data-tab="live">Live</button>
     <button class="tab" data-tab="scoreboard">Scoreboard</button>
+    <button class="tab" data-tab="guillotine">Guillotine</button>
     <button class="tab" data-tab="settings">Settings</button>
   </nav>
 </header>
@@ -32,6 +33,22 @@
     <div id="sbError"></div>
     <div id="sbGames" class="games"></div>
     <div id="sbDetail" class="hidden"></div>
+  </section>
+</main>
+
+<main id="guillotine" class="panel">
+  <section class="results-pane wide">
+    <div class="livebar">
+      <div class="livebar-left">
+        <label class="inlinelabel">Week <select id="guWeek"></select></label>
+        <label class="check"><input type="checkbox" id="guAuto" checked> Auto-refresh</label><span id="guAutoNote" class="autonote"></span>
+        <button id="guRefresh" class="small">Refresh now</button>
+      </div>
+      <div id="guMeta" class="status muted"></div>
+    </div>
+    <div id="guError"></div>
+    <div id="guNote" class="gunote muted"></div>
+    <div id="guBoard" class="guboard"></div>
   </section>
 </main>
 
@@ -131,5 +148,6 @@
 <script src="/static/espn.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/shouty.js"></script>
+<script src="/static/guillotine.js"></script>
 </body>
 </html>

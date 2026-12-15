@@ -11,6 +11,7 @@ from core.live import (leaderboard as live_leaderboard, get_state as live_state,
                        get_players as live_players)
 from core.scoreboard import get_scoreboard, game_detail
 from core import sleeper as sleeper_league
+from core import guillotine as guillotine_board
 from core import salaries as dk_salaries
 from core.optimal import optimal_lineup
 from core import props as espn_props
@@ -40,7 +41,7 @@ class NoCacheStatic(StaticFiles):
 
 def _asset_version():
     try:
-        return str(int(max((WEB / f).stat().st_mtime for f in ("app.js", "style.css", "espn.js", "shouty.js"))))
+        return str(int(max((WEB / f).stat().st_mtime for f in ("app.js", "style.css", "espn.js", "shouty.js", "guillotine.js"))))
     except OSError:
         return "0"
 
@@ -60,6 +61,7 @@ def index():
                 .replace("/static/app.js", f"/static/app.js?v={v}")
                 .replace("/static/espn.js", f"/static/espn.js?v={v}")
                 .replace("/static/shouty.js", f"/static/shouty.js?v={v}")
+                .replace("/static/guillotine.js", f"/static/guillotine.js?v={v}")
                 .replace("</body>", CF_ANALYTICS + "\n</body>"))
     return HTMLResponse(html, headers=NO_CACHE)
 
@@ -146,6 +148,18 @@ def live(season: str = None, week: str = None, top: int = 50, scoring: str = "dk
 def live_state_endpoint():
     try:
         return live_state()
+    except Exception as e:
+        raise HTTPException(502, f"Could not reach Sleeper: {e}")
+
+
+# ---------------------------------------------------------------- guillotine ----
+@app.get("/api/guillotine")
+def guillotine(week: int = None):
+    """The default league's last four teams: every starter, week and cumulative totals."""
+    try:
+        return guillotine_board.board(week)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
     except Exception as e:
         raise HTTPException(502, f"Could not reach Sleeper: {e}")
 
