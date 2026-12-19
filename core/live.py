@@ -22,7 +22,7 @@ def now_str():
 CDN_PLAYER = "https://sleepercdn.com/content/nfl/players/{pid}.jpg"
 CDN_TEAM = "https://sleepercdn.com/images/team_logos/nfl/{team}.png"
 CACHE = Path(__file__).resolve().parent.parent / "data" / "cache"
-PLAYERS_CACHE = CACHE / "players_v2.json"   # rename when the kept positions change, so old copies are ignored
+PLAYERS_CACHE = CACHE / "players_v3.json"   # rename when the kept positions change, so old copies are ignored
 PLAYERS_TTL = 24 * 3600      # the player dictionary is ~15MB; refresh daily
 STATS_TTL = 20               # seconds; protects the API when both users watch at once
 
@@ -104,6 +104,9 @@ def get_players(force=False):
         if pos == "FB":                   # fullbacks count as RBs, as on DK and Sleeper
             pos = "RB"
         if pos not in ("QB", "RB", "WR", "TE", "K", "DEF"):
+            # two-way players (Travis Hunter is DB, then WR) go under their offensive position
+            pos = next((x for x in p.get("fantasy_positions") or [] if x in ("QB", "RB", "WR", "TE")), None)
+        if not pos:
             continue
         name = p.get("full_name") or " ".join(filter(None, [p.get("first_name"), p.get("last_name")])) or pid
         slim[pid] = {"name": name, "pos": "DST" if pos == "DEF" else pos, "team": p.get("team") or ""}
