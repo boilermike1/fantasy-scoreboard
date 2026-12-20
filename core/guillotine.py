@@ -2,7 +2,8 @@
 
 The field is the four highest week 14 scorers. It is read from that week's matchups rather than
 from current rosters, so it doesn't change when the commissioner empties a chopped roster.
-Points are Sleeper's own, so they match the league's official scores.
+Points are Sleeper's own, so they match the league's official scores. Projections are Sleeper's
+pregame ones; the browser turns them into a live projection using ESPN's game clock.
 """
 import time
 
@@ -12,8 +13,10 @@ FIELD_WEEK = 14
 FIELD_SIZE = 4
 WEEKS = (15, 16, 17)
 SEASON_DONE = 18          # "current week" once the regular season is over
+PROJ_TTL = 600            # pregame projections move slowly
 
 _matchups = {}            # (league_id, week) -> (fetched_at, rows)
+_projections = {}         # (season, week) -> (fetched_at, pid -> projected stats)
 
 
 def _rows(league_id, week, current):
@@ -36,6 +39,23 @@ def _score(row):
     return float(custom if custom is not None else row.get("points") or 0)
 
 
+def _projected_stats(season, week):
+    hit = _projections.get((season, week))
+    if hit and time.time() - hit[0] < PROJ_TTL:
+        return hit[1]
+    try:
+        data = live._get(f"{live.BASE}/projections/nfl/regular/{season}/{week}") or {}
+    except Exception:
+        return hit[1] if hit else {}           # projections are a nicety
+    _projections[(season, week)] = (time.time(), data)
+    return data
+
+
+def _projected_points(stats, settings):
+    """A projected stat line under the league's own scoring settings."""
+    return round(sum(float(mult) * float(stats.get(k) or 0) for k, mult in settings.items()), 2)
+
+
 def _current_week(season):
     """The NFL week as seen from the league's season, which may be over."""
     st = live.get_state()
@@ -46,10 +66,10 @@ def _current_week(season):
     return st["week"] if st["season_type"] == "regular" else SEASON_DONE
 
 
-def _player(pid, slot, pts, players, stats, status):
+def _player(pid, slot, pts, players, stats, status, projected, settings):
     if pid in ("", "0"):
         return {"slot": slot, "name": "", "pos": "", "team": "", "img": "", "pts": 0.0,
-                "line": "", "status": ""}
+                "line": "", "status": "", "proj": 0.0}
     meta = players.get(pid) or {"name": pid, "pos": "", "team": ""}
     team = meta["team"] or (pid if meta["pos"] == "DST" else "")
     return {
@@ -59,6 +79,7 @@ def _player(pid, slot, pts, players, stats, status):
         "pts": round(float(pts or 0), 2),
         "line": live._statline(stats.get(pid) or {}, meta["pos"]),
         "status": status.get(team.upper(), ""),
+        "proj": _projected_points(projected.get(pid) or {}, settings),
     }
 
 
@@ -100,6 +121,9 @@ def board(week=None):
         stats = live.get_stats(season, week)
     except Exception:
         stats = {}                              # stat lines are a nicety
+    projected = _projected_stats(season, week)
+    settings = lg.get("scoring_settings") or {}
+    out["projections"] = bool(projected)
     slots = [s for s in lg.get("roster_positions") or [] if s not in ("BN", "IR", "TAXI")]
     info = sleeper.roster_owners(league_id)
     by_week = {w: {r["roster_id"]: r for r in _rows(league_id, w, current)} for w in weeks}
@@ -110,7 +134,7 @@ def board(week=None):
         starters = row.get("starters") or []
         points = row.get("starters_points") or []
         lineup = [_player(str(pid), slots[i] if i < len(slots) else "", points[i] if i < len(points) else 0,
-                          players, stats, status)
+                          players, stats, status, projected, settings)
                   for i, pid in enumerate(starters)]
         owner_id, name = info.get(rid, ("", f"Team {rid}"))
         out["teams"].append({

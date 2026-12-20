@@ -73,6 +73,8 @@ The league's playoff is not a chop: the four highest week 14 scorers play weeks 
 points wins. The field comes from week 14 matchups, not rosters, so a roster emptied later doesn't change
 it. Lineups and points are read from Sleeper's matchups (20 s cache) and are Sleeper's official numbers,
 not `dk_points`. Weeks are constants in `core/guillotine.py`; check them and the league id next season.
+Team projections (2026-12-20) are points so far plus each starter's Sleeper pregame projection (free and
+public, scored with the league's settings) times the share of his game left on ESPN's clock.
 
 **Scoring is rule tables, not hardcoded math** (`live.OFFENSE/DST/KICKER`). That's what
 lets a Sleeper league's own settings become a scoring system. Changing these changes

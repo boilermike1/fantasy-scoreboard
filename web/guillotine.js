@@ -1,6 +1,6 @@
 // Guillotine: the default league's last four teams side by side, weeks 15-17, total points.
 // Loaded after app.js and uses its helpers ($, api, esc, refreshPlan, saveView, restore).
-let guData = null, guTimer = null, guTicket = 0;
+let guData = null, guTimer = null, guTicket = 0, guLeft = {};   // guLeft: NFL team -> share of game left
 let guWant = restore.tab === "guillotine" ? restore.week : null;    // null = latest week
 
 const guActive = () => $("guillotine").classList.contains("active");
@@ -10,8 +10,10 @@ async function loadGuillotine() {
   if (guTimer) { clearTimeout(guTimer); guTimer = null; }
   try {
     const r = await api(`/api/guillotine${guWant ? `?week=${encodeURIComponent(guWant)}` : ""}`);
+    const left = await guClock(r);
     if (ticket !== guTicket) return;
     guData = r;
+    guLeft = left;
     $("guError").innerHTML = "";
     renderGuillotine();
     if (guActive()) saveView();
@@ -20,6 +22,24 @@ async function loadGuillotine() {
     $("guError").innerHTML = `<div class="warn err">${esc(err.message)}</div>`;
   }
   setGuTimer();
+}
+
+// ESPN's game clock, only needed while a starter's game is under way
+async function guClock(d) {
+  const out = {};
+  if (!d.projections || !d.teams.some((t) => t.playing)) return out;
+  try {
+    (await espnScoreboard(d.season, d.week)).games.forEach((g) => { out[g.away] = out[g.home] = g.left; });
+  } catch { /* guRemaining falls back to the projection less points so far */ }
+  return out;
+}
+
+// what a starter is still expected to score
+function guRemaining(p) {
+  if (p.status === "pre_game") return p.proj;
+  if (p.status !== "in_game") return 0;              // final, bye or empty slot
+  const left = guLeft[p.team];
+  return left === undefined ? Math.max(p.proj - p.pts, 0) : p.proj * left;
 }
 
 function setGuTimer() {
@@ -67,12 +87,15 @@ function renderGuillotine() {
     const rank = 1 + d.teams.filter((x) => x.total > t.total).length;
     const left = [t.playing ? `${t.playing} playing` : "", t.to_play ? `${t.to_play} to play` : ""].filter(Boolean).join(" · ");
     const weeks = d.weeks.filter((w) => w <= d.week).map((w) => `W${w} <b>${t.by_week[w].toFixed(2)}</b>`).join(" · ");
+    // projection: points so far plus what's left, shown until every starter is done
+    const more = d.projections && (t.playing || t.to_play) ? t.players.reduce((sum, p) => sum + guRemaining(p), 0) : null;
+    const proj = (n) => more === null ? "" : `<span class="guproj" title="Live projection">Proj ${(n + more).toFixed(2)}</span>`;
     return `<div class="card guteam ${mine && mine === t.owner_id ? "mine" : ""}">
       <div class="guhead">
         <div class="guteamname" title="${esc(t.team)}">${lead > 0 ? `<span class="gurank">${rank}</span>` : ""}${esc(t.team)}</div>
         <div class="gutotals">
-          <div><span class="gulabel">Week ${d.week}</span><span class="gunum">${t.week_pts.toFixed(2)}</span></div>
-          <div><span class="gulabel">Total</span><span class="gunum pts">${t.total.toFixed(2)}</span></div>
+          <div><span class="gulabel">Week ${d.week}</span><span class="gunum">${t.week_pts.toFixed(2)}</span>${proj(t.week_pts)}</div>
+          <div><span class="gulabel">Total</span><span class="gunum pts">${t.total.toFixed(2)}</span>${proj(t.total)}</div>
         </div>
         <div class="gusub">${[lead > 0 ? (back > 0.005 ? `${back.toFixed(2)} back` : "Leader") : "", left].filter(Boolean).join(" · ") || "&nbsp;"}</div>
         <div class="gusub">${weeks}</div>

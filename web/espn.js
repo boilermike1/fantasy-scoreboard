@@ -87,8 +87,12 @@ async function espnScoreboard(season, week) {
         last_play: sit.lastPlay?.text || "",
       };
     }
+    // share of the game still to be played (overtime counts only its own clock)
+    const clock = comp.status || {};
+    const left = st.state === "post" ? 0 : st.state !== "in" ? 1
+      : Math.max(0, (4 - Math.min(clock.period || 1, 4)) * 900 + (Number(clock.clock) || 0)) / 3600;
     return {
-      id: e.id, home: h, away: a,
+      id: e.id, home: h, away: a, left,
       home_logo: LOGO(h), away_logo: LOGO(a),
       home_score: Number(home.score || 0), away_score: Number(away.score || 0),
       home_record: recordOf(home), away_record: recordOf(away),
