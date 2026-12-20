@@ -97,7 +97,7 @@ agree on all 32 team abbreviations except Washington (`WSH` vs `WAS`), which `TE
 **Guillotine** — the default league's final four (the top four scorers of week 14), who play weeks 15–17
 for the most total points. All four starting lineups side by side (two by two on narrower screens), read
 live from Sleeper so lineup changes carry through, with each team's week score, running total, points
-behind the leader and players still to play, plus a live projection
+behind the leader and players still to play, plus a live projection for each team and player
 (points so far plus the unplayed share of each starter's Sleeper pregame projection). The week menu shows earlier weeks as they were.
 
 **Live** — DKLive-style leaderboard of the top scorers by position (QB/RB/WR/TE/FLEX/DST/K) for

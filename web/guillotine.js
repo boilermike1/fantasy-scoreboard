@@ -59,6 +59,9 @@ function guPlayer(p) {
   const yet = p.status === "pre_game";
   const dot = p.status === "in_game" ? '<span class="gdot in_game"></span>' : p.status === "complete" ? '<span class="gdot complete"></span>' : "";
   const line = p.line || (yet ? "Yet to play" : p.status ? "" : "No game");
+  // live projection while there's still something to come; a finished score speaks for itself
+  const proj = guData.projections && (yet || p.status === "in_game")
+    ? `<span class="guproj" title="Live projection">${(p.pts + guRemaining(p)).toFixed(1)}</span>` : "";
   return `<div class="guplay ${yet ? "yet" : ""}">
     <span class="guslot">${esc(slot)}</span>
     <img class="guface" src="${esc(p.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
@@ -66,7 +69,7 @@ function guPlayer(p) {
       <span class="guname" title="${esc(p.name)}">${dot}${esc(p.name)} <span class="muted">${esc(p.team)}</span></span>
       <span class="line" title="${esc(line)}">${esc(line)}</span>
     </span>
-    <span class="gupts ${yet ? "muted" : "pts"}">${yet ? "–" : p.pts.toFixed(2)}</span>
+    <span class="guscore"><span class="gupts ${yet ? "muted" : "pts"}">${yet ? "–" : p.pts.toFixed(2)}</span>${proj}</span>
   </div>`;
 }
 
