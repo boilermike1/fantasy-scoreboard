@@ -35,7 +35,7 @@ Fly.io app `fantasy-scoreboard` (Chicago, idles when nobody is on it). Code:
 Actions using the repo secret `FLY_API_TOKEN`.
 
 ```bash
-cd "/Users/Owner/Documents/Claude/Claude Code Projects/Fantasy Scoreboard" && git add -A && git commit -m "what changed" && git push
+cd "$HOME/Developer/projects/Fantasy Scoreboard" && git add -A && git commit -m "what changed" && git push
 ```
 
 Do **not** run `fly launch` again — the app exists, and re-running it rewrites `fly.toml`.
